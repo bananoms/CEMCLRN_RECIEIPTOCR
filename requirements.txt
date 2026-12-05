@@ -1,0 +1,9 @@
+flask>=3.0
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+joblib>=1.3
+pillow>=10.0
+cryptography>=42.0
+# Optional, only for "OCR on laptop" mode (also needs the Tesseract program installed):
+# pytesseract>=0.3.10

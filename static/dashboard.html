@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edge Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    body { max-width: 1200px; margin: 0 auto; }
+    main { padding: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .stat .k { color: var(--muted); font-size: 13px; } .stat .v { font-size: 22px; font-weight: 700; margin-top: 2px; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.t th, table.t td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    table.t th { color: var(--muted); font-weight: 600; }
+    .frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+    .frame { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+    .frame img { width: 100%; border-radius: 6px; display: block; }
+    .frame .btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .frame .btns button { padding: 4px 6px; font-size: 12px; }
+    section.block { margin: 22px 0; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    .cm td, .cm th { text-align: center !important; }
+    .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #252c35; }
+    .pill.cur { background: var(--good); color: #062; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Edge Dashboard · Receipt Digitizer</div>
+    <div class="meta"><a class="tag" href="/" style="text-decoration:none">open phone app</a></div>
+  </header>
+  <main>
+    <section class="block">
+      <h2>Overview</h2>
+      <div class="grid" id="overview"></div>
+    </section>
+
+    <section class="block">
+      <h2>Train models</h2>
+      <div class="row">
+        <button class="primary" id="tq">Train quality model (phone)</button>
+        <button class="primary" id="tf">Train field model (edge)</button>
+        <label class="check" style="margin:0 8px"><input type="checkbox" id="synth"> include synthetic demo data</label>
+      </div>
+      <div id="trainResult"></div>
+    </section>
+
+    <section class="block">
+      <h2>Model registry</h2>
+      <div id="registry"></div>
+    </section>
+
+    <section class="block">
+      <h2>Frames to label <span class="hint small">(sent by the phone when its model was unsure)</span></h2>
+      <div class="row"><button class="ghost" id="refreshFrames">Refresh</button></div>
+      <div class="frames" id="frames"></div>
+    </section>
+
+    <section class="block">
+      <h2>Receipts</h2>
+      <div id="receipts"></div>
+      <div id="receiptDetail"></div>
+    </section>
+
+    <section class="block">
+      <h2>Admin</h2>
+      <div class="row"><button id="clearSynth">Delete synthetic demo data</button></div>
+      <p class="hint small">Use synthetic data only to check the pipeline works. Delete it and train on real phone data before reporting any metrics.</p>
+    </section>
+  </main>
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>

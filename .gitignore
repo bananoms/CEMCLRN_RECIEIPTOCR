@@ -1,0 +1,14 @@
+# data, models, certificates and thumbnails are generated locally
+data/
+*.db
+*.pem
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# os/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
