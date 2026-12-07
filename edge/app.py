@@ -178,7 +178,7 @@ def add_receipt():
         img = Image.open(io.BytesIO(raw))
         img_w, img_h = img.size
         o0 = time.perf_counter()
-        lines = ocr_server.ocr_image(img)
+        lines = ocr_server.ocr_image(img, psm=b.get("psm", 6))
         ocr_ms = (time.perf_counter() - o0) * 1000
     else:
         lines = []

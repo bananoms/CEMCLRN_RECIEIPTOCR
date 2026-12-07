@@ -38,7 +38,7 @@
       <button id="captureBtn" class="primary">Capture now</button>
       <button id="nextBtn" class="ghost" hidden>Scan next receipt</button>
     </div>
-    <p id="scanHint" class="hint">Hold the receipt flat, fill the frame, good light. Auto-capture fires when the model says <b>good</b>.</p>
+    <p id="scanHint" class="hint">Hold the receipt flat on a dark surface, fill most of the frame, avoid shadows and glare, and hold still. Auto-capture fires when the model says <b>good</b>.</p>
     <div id="progress" class="progress" hidden><div></div><span></span></div>
     <div id="result"></div>
   </section>
@@ -68,6 +68,15 @@
       <select id="ocrMode">
         <option value="phone">Phone (Tesseract.js) – sends text only</option>
         <option value="server">Laptop (Tesseract) – sends the photo</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="fullRes" checked> Use full-resolution photo for OCR (Chrome on Android)</label>
+    <label class="check"><input type="checkbox" id="preprocessOcr" checked> Crop to the receipt and boost contrast before OCR</label>
+    <label class="field">OCR page layout
+      <select id="psm">
+        <option value="6">Single block of text (best for receipts)</option>
+        <option value="4">Single column, varying sizes</option>
+        <option value="3">Automatic (Tesseract default)</option>
       </select>
     </label>
     <label class="check"><input type="checkbox" id="autoCapture" checked> Auto-capture on "good"</label>

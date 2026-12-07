@@ -99,6 +99,22 @@
     ];
   }
 
+  /* Bounding box of the bright paper region, as fractions of the frame
+   * ({x0, y0, x1, y1} in 0..1), or null if no paper is found. Used to crop the
+   * full-resolution photo before OCR. Does not change the model features. */
+  function paperBBox(gray, w, h) {
+    const hist = new Array(256).fill(0);
+    for (let i = 0; i < w * h; i++) hist[gray[i] | 0]++;
+    const thr = otsu(hist, w * h);
+    const rowCount = new Array(h).fill(0), colCount = new Array(w).fill(0);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (gray[y * w + x] > thr) { rowCount[y]++; colCount[x]++; }
+    let r0 = -1, r1 = -1, c0 = -1, c1 = -1;
+    for (let y = 0; y < h; y++) if (rowCount[y] > 0.15 * w) { if (r0 < 0) r0 = y; r1 = y; }
+    for (let x = 0; x < w; x++) if (colCount[x] > 0.15 * h) { if (c0 < 0) c0 = x; c1 = x; }
+    if (r0 < 0 || c0 < 0) return null;
+    return { x0: c0 / w, y0: r0 / h, x1: (c1 + 1) / w, y1: (r1 + 1) / h };
+  }
+
   /* Convert RGBA ImageData pixels to grayscale. */
   function toGray(rgba, n) {
     const g = new Uint8ClampedArray(n);
@@ -152,7 +168,7 @@
     return { label: "good", conf: 0.5 };
   }
 
-  const api = { FEATURE_VERSION, FEATURE_NAMES, computeFeatures, toGray, QualityModel, heuristic };
+  const api = { FEATURE_VERSION, FEATURE_NAMES, computeFeatures, paperBBox, toGray, QualityModel, heuristic };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else global.Quality = api;
 })(typeof window !== "undefined" ? window : globalThis);
