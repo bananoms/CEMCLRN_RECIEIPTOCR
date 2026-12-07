@@ -1,94 +1,138 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111418">
-  <title>Receipt Scanner</title>
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">Receipt Scanner</div>
-    <div class="meta">
-      <span id="modelTag" class="tag">quality: —</span>
-      <span id="connTag" class="tag">edge: …</span>
-    </div>
-  </header>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#111418" />
+    <title>Receipt Scanner</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">Receipt Scanner</div>
+      <div class="meta">
+        <span id="modelTag" class="tag">quality: —</span>
+        <span id="connTag" class="tag">edge: …</span>
+      </div>
+    </header>
 
-  <section class="camera">
-    <video id="video" playsinline muted autoplay></video>
-    <div class="overlay">
-      <div id="qualityBadge" class="badge">starting camera…</div>
-      <div class="bar"><div id="confBar"></div></div>
-      <div id="perf" class="perf"></div>
-    </div>
-  </section>
+    <section class="camera">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="overlay">
+        <div id="qualityBadge" class="badge">starting camera…</div>
+        <div class="bar"><div id="confBar"></div></div>
+        <div id="perf" class="perf"></div>
+      </div>
+    </section>
 
-  <nav class="tabs">
-    <button data-tab="scan" class="active">Scan</button>
-    <button data-tab="collect">Collect</button>
-    <button data-tab="receipts">Receipts</button>
-    <button data-tab="settings">Settings</button>
-  </nav>
+    <nav class="tabs">
+      <button data-tab="scan" class="active">Scan</button>
+      <button data-tab="collect">Collect</button>
+      <button data-tab="receipts">Receipts</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
 
-  <!-- SCAN -->
-  <section id="tab-scan" class="tab active">
-    <div class="row">
-      <button id="captureBtn" class="primary">Capture now</button>
-      <button id="nextBtn" class="ghost" hidden>Scan next receipt</button>
-    </div>
-    <p id="scanHint" class="hint">Hold the receipt flat, fill the frame, good light. Auto-capture fires when the model says <b>good</b>.</p>
-    <div id="progress" class="progress" hidden><div></div><span></span></div>
-    <div id="result"></div>
-  </section>
+    <!-- SCAN -->
+    <section id="tab-scan" class="tab active">
+      <div class="row">
+        <button id="captureBtn" class="primary">Capture now</button>
+        <button id="nextBtn" class="ghost" hidden>Scan next receipt</button>
+      </div>
+      <p id="scanHint" class="hint">
+        Hold the receipt flat, fill the frame, good light. Auto-capture fires
+        when the model says <b>good</b>.
+      </p>
+      <div id="progress" class="progress" hidden>
+        <div></div>
+        <span></span>
+      </div>
+      <div id="result"></div>
+    </section>
 
-  <!-- COLLECT -->
-  <section id="tab-collect" class="tab">
-    <p class="hint">Label what the camera sees right now. These frames train the on-phone quality model (training runs on the laptop).</p>
-    <div class="chips" id="labelChips"></div>
-    <div class="row">
-      <button id="save1Btn" class="primary">Save 1 frame</button>
-      <button id="burstBtn">Burst ×10</button>
-    </div>
-    <div id="collectCounts" class="counts"></div>
-    <p class="hint small">Tips: for <b>blurry</b>, move the phone or defocus; for <b>cut_off</b>, show only part of the receipt; for <b>no_receipt</b>, point at the table or background. Vary lighting and receipts.</p>
-  </section>
+    <!-- COLLECT -->
+    <section id="tab-collect" class="tab">
+      <p class="hint">
+        Label what the camera sees right now. These frames train the on-phone
+        quality model (training runs on the laptop).
+      </p>
+      <div class="chips" id="labelChips"></div>
+      <div class="row">
+        <button id="save1Btn" class="primary">Save 1 frame</button>
+        <button id="burstBtn">Burst ×10</button>
+      </div>
+      <div id="collectCounts" class="counts"></div>
+      <p class="hint small">
+        Tips: for <b>blurry</b>, move the phone or defocus; for <b>cut_off</b>,
+        show only part of the receipt; for <b>no_receipt</b>, point at the table
+        or background. Vary lighting and receipts.
+      </p>
+    </section>
 
-  <!-- RECEIPTS -->
-  <section id="tab-receipts" class="tab">
-    <div class="row"><button id="refreshReceipts" class="ghost">Refresh</button></div>
-    <div id="receiptList"></div>
-    <div id="receiptDetail"></div>
-  </section>
+    <!-- RECEIPTS -->
+    <section id="tab-receipts" class="tab">
+      <div class="row">
+        <button id="refreshReceipts" class="ghost">Refresh</button>
+      </div>
+      <div id="receiptList"></div>
+      <div id="receiptDetail"></div>
+    </section>
 
-  <!-- SETTINGS -->
-  <section id="tab-settings" class="tab">
-    <label class="field">OCR runs on
-      <select id="ocrMode">
-        <option value="phone">Phone (Tesseract.js) – sends text only</option>
-        <option value="server">Laptop (Tesseract) – sends the photo</option>
-      </select>
-    </label>
-    <label class="check"><input type="checkbox" id="autoCapture" checked> Auto-capture on "good"</label>
-    <label class="field">Auto-capture confidence <span id="thrVal"></span>
-      <input type="range" id="captureThr" min="0.5" max="0.95" step="0.05" value="0.7">
-    </label>
-    <label class="check"><input type="checkbox" id="uploadUncertain" checked> Send uncertain frames to the laptop for labeling (active learning)</label>
-    <label class="check"><input type="checkbox" id="sendThumb"> Send a small receipt thumbnail with each scan (debugging; off = more private)</label>
-    <h3>Models (train on the laptop)</h3>
-    <div class="row">
-      <button id="trainQuality">Train quality model</button>
-      <button id="trainFields">Train field model</button>
-    </div>
-    <pre id="trainOut" class="out"></pre>
-    <p class="hint small">The phone only collects and labels data. Pressing train asks the edge server to train, evaluate and register a new model version; the phone then downloads the current quality model automatically.</p>
-  </section>
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="tab">
+      <label class="check"
+        ><input type="checkbox" id="preprocessOcr" checked /> Enhance contrast
+        before OCR (grayscale stretch)</label
+      >
+      <label class="field"
+        >OCR runs on
+        <select id="ocrMode">
+          <option value="phone">Phone (Tesseract.js) – sends text only</option>
+          <option value="server">Laptop (Tesseract) – sends the photo</option>
+        </select>
+      </label>
+      <label class="check"
+        ><input type="checkbox" id="autoCapture" checked /> Auto-capture on
+        "good"</label
+      >
+      <label class="field"
+        >Auto-capture confidence <span id="thrVal"></span>
+        <input
+          type="range"
+          id="captureThr"
+          min="0.5"
+          max="0.95"
+          step="0.05"
+          value="0.7"
+        />
+      </label>
+      <label class="check"
+        ><input type="checkbox" id="uploadUncertain" checked /> Send uncertain
+        frames to the laptop for labeling (active learning)</label
+      >
+      <label class="check"
+        ><input type="checkbox" id="sendThumb" /> Send a small receipt thumbnail
+        with each scan (debugging; off = more private)</label
+      >
+      <h3>Models (train on the laptop)</h3>
+      <div class="row">
+        <button id="trainQuality">Train quality model</button>
+        <button id="trainFields">Train field model</button>
+      </div>
+      <pre id="trainOut" class="out"></pre>
+      <p class="hint small">
+        The phone only collects and labels data. Pressing train asks the edge
+        server to train, evaluate and register a new model version; the phone
+        then downloads the current quality model automatically.
+      </p>
+    </section>
 
-  <canvas id="small" width="160" height="120" hidden></canvas>
-  <canvas id="full" hidden></canvas>
+    <canvas id="small" width="160" height="120" hidden></canvas>
+    <canvas id="full" hidden></canvas>
 
-  <script src="/static/quality.js"></script>
-  <script src="/static/app.js"></script>
-</body>
+    <script src="/static/quality.js"></script>
+    <script src="/static/app.js"></script>
+  </body>
 </html>
