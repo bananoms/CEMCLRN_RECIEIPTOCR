@@ -256,7 +256,39 @@
     $("progress").querySelector("div").style.width = `${Math.round(p * 100)}%`;
     $("progress").querySelector("span").textContent = label;
   }
+  // Add image preprocessing to help Tesseract
+  function preprocessForOcr(canvas) {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const { width: w, height: h } = canvas;
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const n = w * h;
+    const gray = new Uint8ClampedArray(n);
 
+    let minV = 255,
+      maxV = 0;
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      const v = Math.round(0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2]);
+      gray[i] = v;
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+
+    const range = Math.max(maxV - minV, 1);
+    const stretch = range >= 40 ? 255 / range : 1;
+
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      const v = Math.max(
+        0,
+        Math.min(255, Math.round((gray[i] - minV) * stretch)),
+      );
+      d[j] = v;
+      d[j + 1] = v;
+      d[j + 2] = v;
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas;
+  }
   async function capture() {
     if (state.busy) return;
     state.busy = true;
@@ -540,39 +572,7 @@
     $("trainQuality").onclick = () => train("quality");
     $("trainFields").onclick = () => train("fields");
   }
-  // add image preprocessing to help Tesseract
-  function preprocessForOcr(canvas) {
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const { width: w, height: h } = canvas;
-    const img = ctx.getImageData(0, 0, w, h);
-    const d = img.data;
-    const n = w * h;
-    const gray = new Uint8ClampedArray(n);
 
-    let minV = 255,
-      maxV = 0;
-    for (let i = 0, j = 0; i < n; i++, j += 4) {
-      const v = Math.round(0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2]);
-      gray[i] = v;
-      if (v < minV) minV = v;
-      if (v > maxV) maxV = v;
-    }
-
-    const range = Math.max(maxV - minV, 1);
-    const stretch = range >= 40 ? 255 / range : 1;
-
-    for (let i = 0, j = 0; i < n; i++, j += 4) {
-      const v = Math.max(
-        0,
-        Math.min(255, Math.round((gray[i] - minV) * stretch)),
-      );
-      d[j] = v;
-      d[j + 1] = v;
-      d[j + 2] = v;
-    }
-    ctx.putImageData(img, 0, 0);
-    return canvas;
-  }
   // ------------------------------------------------------------ tabs + boot
   document.querySelectorAll(".tabs button").forEach((b) => {
     b.onclick = () => {
