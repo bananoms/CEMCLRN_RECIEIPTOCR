@@ -37,6 +37,8 @@
       preprocessOcr: true,
       psm: "6",
       fullRes: true,
+      useGuide: true,
+      dropJunk: true,
     };
     try {
       return {
@@ -192,6 +194,19 @@
     return $("small").toDataURL("image/jpeg", 0.7);
   }
 
+  /* Bigger, correctly proportioned copy of the frame, only for labeling on the
+   * dashboard (about 20-40 KB). The model still uses the small frame. */
+  function framePreview(maxSide = 640) {
+    const v = $("video");
+    if (!v.videoWidth) return null;
+    const k = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * k);
+    c.height = Math.round(v.videoHeight * k);
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.7);
+  }
+
   async function sendFrame(label, pred, features) {
     return api("/api/frames", {
       method: "POST",
@@ -203,6 +218,7 @@
         confidence: pred ? pred.conf : null,
         model_version: state.modelVersion,
         thumb: smallThumb(),
+        preview: framePreview(),
         source: "phone",
       },
     });
@@ -231,26 +247,24 @@
    * binarization made results worse, so neither is used. */
   function prepareOcrImage(source, bbox) {
     const v = $("video");
+    const crop = state.settings.preprocessOcr ? chooseCrop(bbox) : null;
+    // Crop fractions are measured on the video frame; a full-res photo with a
+    // different shape can't be cropped reliably, so use the video frame then.
+    const sameAspect =
+      Math.abs(source.w / source.h - v.videoWidth / v.videoHeight) < 0.05;
+    if (crop && !sameAspect)
+      source = { src: v, w: v.videoWidth, h: v.videoHeight, photo: false };
     let sx = 0,
       sy = 0,
       sw = source.w,
-      sh = source.h,
-      cropped = false;
-    const sameAspect =
-      Math.abs(source.w / source.h - v.videoWidth / v.videoHeight) < 0.05;
-    if (
-      state.settings.preprocessOcr &&
-      bbox &&
-      sameAspect &&
-      (bbox.x1 - bbox.x0) * (bbox.y1 - bbox.y0) > 0.1
-    ) {
-      const mx = 0.04 * source.w,
-        my = 0.04 * source.h;
-      sx = Math.max(0, bbox.x0 * source.w - mx);
-      sy = Math.max(0, bbox.y0 * source.h - my);
-      sw = Math.min(source.w, bbox.x1 * source.w + mx) - sx;
-      sh = Math.min(source.h, bbox.y1 * source.h + my) - sy;
-      cropped = true;
+      sh = source.h;
+    if (crop) {
+      const mx = 0.02 * source.w,
+        my = 0.02 * source.h;
+      sx = Math.max(0, crop.x0 * source.w - mx);
+      sy = Math.max(0, crop.y0 * source.h - my);
+      sw = Math.min(source.w, crop.x1 * source.w + mx) - sx;
+      sh = Math.min(source.h, crop.y1 * source.h + my) - sy;
     }
     const scale = Math.min(1, 2000 / Math.max(sw, sh));
     const c = $("full");
@@ -259,7 +273,72 @@
     const ctx = c.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(source.src, sx, sy, sw, sh, 0, 0, c.width, c.height);
     if (state.settings.preprocessOcr) preprocessForOcr(c);
-    return { canvas: c, cropped };
+    return { canvas: c, source, cropKind: crop ? crop.kind : null };
+  }
+
+  /* Guide box (the dashed frame on screen) as fractions of the video frame.
+   * The video is shown with object-fit: cover, so only its centre is visible. */
+  const GUIDE = { x0: 0.2, y0: 0.05, x1: 0.8, y1: 0.95 }; // fractions of the visible area; match .guide in style.css
+  function guideRect() {
+    const v = $("video"),
+      box = v.getBoundingClientRect();
+    if (!v.videoWidth || !box.width) return null;
+    const k = Math.max(box.width / v.videoWidth, box.height / v.videoHeight);
+    const visW = box.width / k,
+      visH = box.height / k;
+    const offX = (v.videoWidth - visW) / 2,
+      offY = (v.videoHeight - visH) / 2;
+    return {
+      x0: (offX + GUIDE.x0 * visW) / v.videoWidth,
+      y0: (offY + GUIDE.y0 * visH) / v.videoHeight,
+      x1: (offX + GUIDE.x1 * visW) / v.videoWidth,
+      y1: (offY + GUIDE.y1 * visH) / v.videoHeight,
+    };
+  }
+
+  /* Where to crop. The automatic paper detection fails when other white things
+   * (papers, a white table) touch the receipt, so with the guide on, the crop
+   * never goes outside the guide box. */
+  function chooseCrop(bbox) {
+    const area = (r) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
+    const autoOk = bbox && area(bbox) > 0.1 && area(bbox) < 0.85;
+    const g = state.settings.useGuide ? guideRect() : null;
+    if (!g) return autoOk ? { ...bbox, kind: "receipt" } : null;
+    if (autoOk) {
+      const i = {
+        x0: Math.max(g.x0, bbox.x0),
+        y0: Math.max(g.y0, bbox.y0),
+        x1: Math.min(g.x1, bbox.x1),
+        y1: Math.min(g.y1, bbox.y1),
+      };
+      if (area(i) > 0.1) return { ...i, kind: "receipt" };
+    }
+    return { ...g, kind: "guide box" };
+  }
+
+  /* OCR noise filter (background texture, logos, edges of other papers).
+   * Keeps anything with a price or date, or a real word/number (3+ letters or
+   * digits) making up at least half of the visible characters.
+   * Must match is_junk() in edge/features.py. */
+  const JUNK_MIN_CONF = 30;
+  function isJunkLine(text, conf) {
+    text = (text || "").trim();
+    if (conf != null && conf < JUNK_MIN_CONF) return true;
+    if (/(?<![\d.])(\d{1,3}(?:,\d{3})+|\d+)[.,]\d{2}(?!\d)/.test(text))
+      return false;
+    if (/\b\d{1,4}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/.test(text)) return false;
+    if (
+      /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}\b/i.test(
+        text,
+      )
+    )
+      return false;
+    const tokens = text.match(/[A-Za-z0-9]+/g) || [];
+    const alnum = tokens.reduce((a, t) => a + t.length, 0);
+    const visible = text.replace(/\s/g, "").replace(/\*/g, "").length;
+    if (alnum < 3 || Math.max(0, ...tokens.map((t) => t.length)) < 3)
+      return true;
+    return alnum / Math.max(visible, 1) < 0.5;
   }
 
   /* Grayscale + contrast stretch. Uses the 2nd/98th percentiles rather than the
@@ -372,11 +451,13 @@
       const bbox = state.lastBBox;
       const source = await grabSource();
       const imageBytes = await sourceJpegBytes(source);
-      const { canvas, cropped } = prepareOcrImage(source, bbox);
+      const prep = prepareOcrImage(source, bbox);
+      const { canvas, cropKind } = prep;
+      const used = prep.source;
       state.lastOcrPreview = canvas.toDataURL("image/jpeg", 0.7);
       state.lastOcrInfo =
-        `${source.photo ? "full-res photo" : "video frame"} ${source.w}×${source.h}` +
-        `${cropped ? ", cropped to receipt" : ""}${state.settings.preprocessOcr ? ", contrast enhanced" : ""} → ${canvas.width}×${canvas.height}, psm ${state.settings.psm}`;
+        `${used.photo ? "full-res photo" : "video frame"} ${used.w}×${used.h}` +
+        `${cropKind ? ", cropped to " + cropKind : ""}${state.settings.preprocessOcr ? ", contrast enhanced" : ""} → ${canvas.width}×${canvas.height}, psm ${state.settings.psm}`;
       const body = {
         mode: state.settings.ocrMode,
         img_w: canvas.width,
@@ -385,7 +466,9 @@
         quality,
         timings: { infer_ms: avg(state.inferTimes) },
         source: "phone",
+        drop_junk: state.settings.dropJunk,
       };
+      state.lastDropped = [];
       if (state.settings.sendThumb) {
         const t = document.createElement("canvas");
         t.width = 240;
@@ -407,6 +490,12 @@
             bbox: [l.bbox.x0, l.bbox.y0, l.bbox.x1, l.bbox.y1],
           }))
           .filter((l) => l.text);
+        if (state.settings.dropJunk) {
+          state.lastDropped = body.lines.filter((l) =>
+            isJunkLine(l.text, l.conf),
+          );
+          body.lines = body.lines.filter((l) => !isJunkLine(l.text, l.conf));
+        }
         const confs = body.lines.map((l) => l.conf).filter((x) => x != null);
         state.lastOcrConf = confs.length
           ? confs.reduce((a, b) => a + b, 0) / confs.length
@@ -491,7 +580,7 @@
         ${
           showOcrInput && state.lastOcrPreview
             ? `<details class="hint small"><summary>OCR input${state.lastOcrConf != null ? " · avg confidence " + Math.round(state.lastOcrConf) + "%" : ""}</summary>
-          <div>${escapeHtml(state.lastOcrInfo || "")}</div><img src="${state.lastOcrPreview}" style="max-width:100%;margin-top:6px;border-radius:6px"></details>`
+          <div>${escapeHtml(state.lastOcrInfo || "")}</div>${(state.lastDropped || []).length ? `<div>Dropped ${state.lastDropped.length} noise line(s): ${state.lastDropped.map((l) => "<code>" + escapeHtml(l.text) + "</code>").join(" · ")}</div>` : ""}<img src="${state.lastOcrPreview}" style="max-width:100%;margin-top:6px;border-radius:6px"></details>`
             : ""
         }
         <p class="hint small">Check each line's field (orange = model unsure), then save. Saved labels train the field model.</p>
@@ -619,6 +708,18 @@
     };
     $("psm").onchange = (e) => {
       s.psm = e.target.value;
+      saveSettings();
+    };
+    $("useGuide").checked = s.useGuide;
+    $("dropJunk").checked = s.dropJunk;
+    $("guide").hidden = !s.useGuide;
+    $("useGuide").onchange = (e) => {
+      s.useGuide = e.target.checked;
+      $("guide").hidden = !s.useGuide;
+      saveSettings();
+    };
+    $("dropJunk").onchange = (e) => {
+      s.dropJunk = e.target.checked;
       saveSettings();
     };
     $("fullRes").onchange = (e) => {

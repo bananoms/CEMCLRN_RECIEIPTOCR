@@ -20,7 +20,7 @@ from sklearn.preprocessing import StandardScaler
 
 from . import db, registry
 from .config import QUALITY_FEATURE_VERSION, QUALITY_LABELS, QUALITY_N_FEATURES, FIELD_LABELS
-from .features import NUMERIC_FEATURE_NAMES, line_numeric_features, rule_label
+from .features import NUMERIC_FEATURE_NAMES, is_junk, line_numeric_features, rule_label
 
 _train_lock = threading.Lock()
 
@@ -148,7 +148,8 @@ def _labeled_lines(include_synthetic):
              WHERE l.label_field IS NOT NULL"""
     if not include_synthetic:
         sql += " AND r.source != 'synthetic'"
-    return db.query(sql)
+    # Skip OCR noise even if it was labeled: it teaches the model nothing useful.
+    return [r for r in db.query(sql) if not is_junk(r["text"], r["conf"])]
 
 
 def train_fields(include_synthetic=False):

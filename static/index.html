@@ -18,6 +18,7 @@
 
   <section class="camera">
     <video id="video" playsinline muted autoplay></video>
+    <div id="guide" class="guide"><span>fit the receipt inside</span></div>
     <div class="overlay">
       <div id="qualityBadge" class="badge">starting camera…</div>
       <div class="bar"><div id="confBar"></div></div>
@@ -38,7 +39,7 @@
       <button id="captureBtn" class="primary">Capture now</button>
       <button id="nextBtn" class="ghost" hidden>Scan next receipt</button>
     </div>
-    <p id="scanHint" class="hint">Hold the receipt flat on a dark surface, fill most of the frame, avoid shadows and glare, and hold still. Auto-capture fires when the model says <b>good</b>.</p>
+    <p id="scanHint" class="hint">Put the receipt alone on a plain dark surface, fit it inside the dashed box, avoid shadows and glare, and hold still. Auto-capture fires when the model says <b>good</b>.</p>
     <div id="progress" class="progress" hidden><div></div><span></span></div>
     <div id="result"></div>
   </section>
@@ -71,6 +72,8 @@
       </select>
     </label>
     <label class="check"><input type="checkbox" id="fullRes" checked> Use full-resolution photo for OCR (Chrome on Android)</label>
+    <label class="check"><input type="checkbox" id="useGuide" checked> Only read inside the on-screen guide box (ignores papers and clutter around the receipt)</label>
+    <label class="check"><input type="checkbox" id="dropJunk" checked> Drop noise lines (low confidence or no real words) before sending</label>
     <label class="check"><input type="checkbox" id="preprocessOcr" checked> Crop to the receipt and boost contrast before OCR</label>
     <label class="field">OCR page layout
       <select id="psm">

@@ -19,6 +19,12 @@
     .frame img { width: 100%; border-radius: 6px; display: block; }
     .frame .btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
     .frame .btns button { padding: 4px 6px; font-size: 12px; }
+    .frame img { cursor: zoom-in; }
+    .viewer { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .viewer[hidden] { display: none; }
+    .viewer-inner { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; max-width: 92vw; }
+    .viewer-inner img { display: block; width: min(80vw, 960px); max-height: 72vh; object-fit: contain; border-radius: 8px; }
+    .viewer-inner .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     section.block { margin: 22px 0; }
     h2 { font-size: 18px; margin: 0 0 8px; }
     .cm td, .cm th { text-align: center !important; }
@@ -71,5 +77,6 @@
     </section>
   </main>
   <script src="/static/dashboard.js"></script>
+<div id="viewer" class="viewer" hidden></div>
 </body>
 </html>

@@ -31,6 +31,29 @@ NUMERIC_FEATURE_NAMES = [
 ]
 
 
+JUNK_MIN_CONF = 30  # Tesseract line confidence (0-100) below which a line is treated as noise
+
+
+def is_junk(text, conf=None, min_conf=JUNK_MIN_CONF):
+    """True for OCR noise: background texture, logos, edges of other papers.
+
+    Kept: anything with a price or date, or with a real word/number (3+ letters
+    or digits) that makes up at least half of the visible characters.
+    Must match isJunkLine() in static/app.js.
+    """
+    text = (text or "").strip()
+    if conf is not None and conf < min_conf:
+        return True
+    if AMOUNT_RE.search(text) or DATE_RE.search(text):
+        return False
+    tokens = re.findall(r"[A-Za-z0-9]+", text)
+    alnum = sum(len(t) for t in tokens)
+    visible = len(re.sub(r"\s", "", text).replace("*", ""))
+    if alnum < 3 or max((len(t) for t in tokens), default=0) < 3:
+        return True
+    return alnum / max(visible, 1) < 0.5
+
+
 def mask_sensitive(text):
     """Keep only the last 4 digits of anything that looks like a card/account number."""
     def repl(m):

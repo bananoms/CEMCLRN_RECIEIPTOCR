@@ -16,7 +16,7 @@ from flask import Flask, jsonify, request, send_from_directory, abort
 from . import db, registry, training, ocr_server
 from .config import (FIELD_LABELS, PORT, QUALITY_FEATURE_VERSION, QUALITY_LABELS, QUALITY_N_FEATURES,
                      REVIEW_THRESHOLD, STATIC_DIR, THUMB_DIR)
-from .features import build_receipt, mask_sensitive
+from .features import build_receipt, is_junk, mask_sensitive
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # photos in server-OCR mode
@@ -129,6 +129,9 @@ def add_frame():
     thumb = _save_thumb("frame", fid, b.get("thumb"))
     if thumb:
         db.execute("UPDATE frames SET thumb=? WHERE id=?", (thumb, fid))
+    # Larger, correctly proportioned copy for people labeling on the dashboard.
+    # The model never uses it; it trains on the 13 features from the small frame.
+    _save_thumb("frame", f"{fid}_preview", b.get("preview"))
     return jsonify({"id": fid})
 
 
@@ -155,6 +158,8 @@ def label_frame(fid):
 @app.delete("/api/frames/<int:fid>")
 def delete_frame(fid):
     db.execute("DELETE FROM frames WHERE id=?", (fid,))
+    for name in (f"frame_{fid}.jpg", f"frame_{fid}_preview.jpg"):
+        (THUMB_DIR / name).unlink(missing_ok=True)
     return jsonify({"ok": True})
 
 
@@ -179,6 +184,8 @@ def add_receipt():
         img_w, img_h = img.size
         o0 = time.perf_counter()
         lines = ocr_server.ocr_image(img, psm=b.get("psm", 6))
+        if b.get("drop_junk", True):
+            lines = [l for l in lines if not is_junk(l["text"], l.get("conf"))]
         ocr_ms = (time.perf_counter() - o0) * 1000
     else:
         lines = []

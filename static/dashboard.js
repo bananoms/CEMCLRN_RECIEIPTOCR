@@ -81,20 +81,63 @@
     const rows = await api("/api/frames?unlabeled=1&limit=48");
     const labels = cfg.quality_labels;
     $("frames").innerHTML = rows.map((f) => `<div class="frame" data-id="${f.id}">
-        ${f.thumb_url ? `<img src="${f.thumb_url}" alt="frame ${f.id}">` : ""}
+        ${f.thumb_url ? `<img src="${f.thumb_url}" data-preview="${f.preview_url || ""}" alt="frame ${f.id}">` : ""}
         <div class="hint small">phone said ${esc(f.predicted || "?")} ${f.confidence != null ? Math.round(f.confidence * 100) + "%" : ""}</div>
         <div class="btns">${labels.map((l) => `<button data-l="${l}">${l}</button>`).join("")}<button data-del="1">delete</button></div>
       </div>`).join("") || `<p class="hint">Nothing to label.</p>`;
     $("frames").querySelectorAll(".frame").forEach((el) => {
       el.querySelectorAll("button").forEach((b) => {
-        b.onclick = async () => {
-          if (b.dataset.del) await api(`/api/frames/${el.dataset.id}`, { method: "DELETE" });
-          else await api(`/api/frames/${el.dataset.id}/label`, { method: "POST", body: { label: b.dataset.l } });
-          el.remove(); overview();
-        };
+        b.onclick = () => labelFrame(el, b.dataset.del ? null : b.dataset.l);
       });
+      const img = el.querySelector("img");
+      if (img) img.onclick = () => openViewer(el);
     });
   }
+
+  async function labelFrame(el, label) {
+    if (label == null) await api(`/api/frames/${el.dataset.id}`, { method: "DELETE" });
+    else await api(`/api/frames/${el.dataset.id}/label`, { method: "POST", body: { label } });
+    el.remove(); overview();
+  }
+
+  /* Large preview: click a thumbnail. Keys 1-4 = label, D = delete,
+   * arrows = previous/next, Esc = close. Labeling moves to the next frame. */
+  let viewing = null;
+  function openViewer(el) {
+    viewing = el;
+    const labels = cfg.quality_labels;
+    const img = el.querySelector("img");
+    const box = $("viewer");
+    box.innerHTML = `<div class="viewer-inner">
+        <img src="${img.dataset.preview || img.src}" alt="">
+        <div class="hint small">${esc(el.querySelector(".hint").textContent)} · frame ${el.dataset.id} · ${img.dataset.preview ? "full camera view" : "small 160×120 frame only (captured before previews were added)"}</div>
+        <div class="btns">${labels.map((l, i) => `<button data-l="${l}">${i + 1} · ${l}</button>`).join("")}<button data-del="1">D · delete</button><button data-close="1">Esc · close</button></div>
+      </div>`;
+    box.hidden = false;
+    box.querySelectorAll("button").forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (b.dataset.close) return closeViewer();
+        viewerLabel(b.dataset.del ? null : b.dataset.l);
+      };
+    });
+    box.onclick = (e) => { if (e.target === box) closeViewer(); };
+  }
+  function closeViewer() { $("viewer").hidden = true; viewing = null; }
+  async function viewerLabel(label) {
+    const el = viewing, next = el.nextElementSibling || el.previousElementSibling;
+    await labelFrame(el, label);
+    if (next && next.classList.contains("frame")) openViewer(next); else closeViewer();
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!viewing) return;
+    const labels = cfg.quality_labels, k = e.key.toLowerCase();
+    if (k === "escape") closeViewer();
+    else if (k === "d" || k === "delete") viewerLabel(null);
+    else if (/^[1-9]$/.test(k) && labels[+k - 1]) viewerLabel(labels[+k - 1]);
+    else if (k === "arrowright" && viewing.nextElementSibling) openViewer(viewing.nextElementSibling);
+    else if (k === "arrowleft" && viewing.previousElementSibling) openViewer(viewing.previousElementSibling);
+  });
 
   async function receipts() {
     const rows = await api("/api/receipts?limit=50");

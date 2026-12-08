@@ -4,7 +4,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-from .config import DB_PATH
+from .config import DB_PATH, THUMB_DIR
 
 _lock = threading.Lock()
 _conn = sqlite3.connect(DB_PATH, check_same_thread=False)
@@ -96,6 +96,8 @@ def frame_row(r):
     r = dict(r)
     r["features"] = json.loads(r["features"])
     r["thumb_url"] = f"/thumbs/{r['thumb']}" if r.get("thumb") else None
+    preview = f"frame_{r['id']}_preview.jpg"
+    r["preview_url"] = f"/thumbs/{preview}" if (THUMB_DIR / preview).exists() else None
     return r
 
 
