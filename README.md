@@ -86,16 +86,7 @@ If the laptop's IP changes (new hotspot), the warning just appears again. Run `p
 
 ## Using it
 
-### First: check the pipeline with synthetic data (optional, 2 minutes)
-
-```powershell
-python -m tools.seed_demo
-```
-
-On the dashboard, tick **include synthetic demo data** and train both models. You'll see metrics, confusion matrices and registry versions.
-**Then delete it** (Dashboard → Admin → Delete synthetic demo data) before collecting real data. Never report synthetic metrics.
-
-### Collect real data and train
+### Collect data and train
 
 1. **Quality frames (phone → Collect tab).** Pick a label and press **Save 1** or **Burst ×10**:
    - `good`: whole receipt in frame, sharp, decent light
@@ -151,7 +142,7 @@ Scanning tips: lay the receipt flat on a dark surface, fill most of the frame, a
 ```
 edge/        Flask server, database, features, training, registry, optional server OCR, certificate tool
 static/      phone app (index.html, app.js, quality.js, style.css) and dashboard
-tools/       seed_demo.py (synthetic test data)
+tools/       reset_frames.py (clear collected frames and quality models)
 data/        (gitignored) app.db, thumbs/, models/, certs/
 ```
 

@@ -277,12 +277,11 @@ def delete_receipt(rid):
 
 @app.post("/api/train/<kind>")
 def train(kind):
-    include_synth = bool((request.get_json(silent=True) or {}).get("include_synthetic"))
     try:
         if kind == "quality":
-            result = training.train_quality(include_synthetic=include_synth)
+            result = training.train_quality()
         elif kind == "fields":
-            result = training.train_fields(include_synthetic=include_synth)
+            result = training.train_fields()
         else:
             abort(404)
     except training.TrainingError as e:
@@ -299,36 +298,26 @@ def stats():
         return list(r.values())[0] if r else None
 
     frame_counts = {r["label"] or "unlabeled": r["n"] for r in
-                    db.query("SELECT label, COUNT(*) AS n FROM frames WHERE source!='synthetic' GROUP BY label")}
+                    db.query("SELECT label, COUNT(*) AS n FROM frames GROUP BY label")}
     pred_dist = {r["predicted"] or "none": r["n"] for r in
-                 db.query("SELECT predicted, COUNT(*) AS n FROM frames WHERE source!='synthetic' "
-                          "AND created_at >= datetime('now','-1 day') GROUP BY predicted")}
+                 db.query("SELECT predicted, COUNT(*) AS n FROM frames "
+                          "WHERE created_at >= datetime('now','-1 day') GROUP BY predicted")}
     field_counts = {r["label_field"]: r["n"] for r in
                     db.query("SELECT label_field, COUNT(*) AS n FROM lines WHERE label_field IS NOT NULL GROUP BY label_field")}
     corr = db.one("""SELECT COUNT(*) AS labeled, SUM(CASE WHEN label_field != pred_field THEN 1 ELSE 0 END) AS corrected
                      FROM lines WHERE label_field IS NOT NULL""")
     lat = db.one("""SELECT AVG(infer_ms) AS infer_ms, AVG(ocr_ms) AS ocr_ms, AVG(server_ms) AS server_ms,
                     AVG(payload_bytes) AS payload_bytes, AVG(image_bytes) AS image_bytes,
-                    AVG(quality_conf) AS quality_conf FROM receipts WHERE source!='synthetic'""")
+                    AVG(quality_conf) AS quality_conf FROM receipts""")
     return jsonify({
         "frames": frame_counts,
-        "frames_synthetic": scalar("SELECT COUNT(*) FROM frames WHERE source='synthetic'"),
         "predictions_last_24h": pred_dist,
-        "receipts": scalar("SELECT COUNT(*) FROM receipts WHERE source!='synthetic'"),
-        "receipts_synthetic": scalar("SELECT COUNT(*) FROM receipts WHERE source='synthetic'"),
+        "receipts": scalar("SELECT COUNT(*) FROM receipts"),
         "lines_labeled": field_counts,
         "field_correction_rate": (corr["corrected"] or 0) / corr["labeled"] if corr["labeled"] else None,
         "latency": lat,
         "current_models": {k: registry.current(k) for k in registry.KINDS},
     })
-
-
-@app.post("/api/admin/clear_synthetic")
-def clear_synthetic():
-    db.execute("DELETE FROM lines WHERE receipt_id IN (SELECT id FROM receipts WHERE source='synthetic')")
-    db.execute("DELETE FROM receipts WHERE source='synthetic'")
-    db.execute("DELETE FROM frames WHERE source='synthetic'")
-    return jsonify({"ok": True})
 
 
 # ------------------------------------------------------------------------- run

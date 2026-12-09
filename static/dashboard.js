@@ -20,7 +20,7 @@
     const L = s.latency || {};
     const cards = [
       ["Labeled frames", labeled, Object.entries(s.frames).map(([k, v]) => `${k} ${v}`).join(" · ")],
-      ["Receipts", s.receipts, s.receipts_synthetic ? `+${s.receipts_synthetic} synthetic` : ""],
+      ["Receipts", s.receipts, ""],
       ["Labeled lines", lines, Object.entries(s.lines_labeled).map(([k, v]) => `${k} ${v}`).join(" · ")],
       ["Current models", `${s.current_models.quality || "—"} / ${s.current_models.fields || "—"}`, "quality / fields"],
       ["Phone inference", `${num(L.infer_ms)} ms`, "per frame, average"],
@@ -53,7 +53,7 @@
   async function train(kind) {
     $("trainResult").innerHTML = `<p class="hint">Training ${kind} model…</p>`;
     try {
-      const r = await api(`/api/train/${kind}`, { method: "POST", body: { include_synthetic: $("synth").checked } });
+      const r = await api(`/api/train/${kind}`, { method: "POST", body: {} });
       $("trainResult").innerHTML = metricsHtml(r);
       refresh();
     } catch (e) { $("trainResult").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
@@ -65,7 +65,7 @@
       const rows = reg[kind].versions.slice().reverse().map((v) => `<tr>
         <td>${esc(v.version)} ${v.version === reg[kind].current ? '<span class="pill cur">current</span>' : ""}</td>
         <td>${esc(v.created_at)}</td><td>${v.metrics.accuracy}</td><td>${v.metrics.macro_f1}</td>
-        <td>${v.n_examples}${v.include_synthetic ? " (incl. synthetic)" : ""}</td>
+        <td>${v.n_examples}</td>
         <td>${v.n_params ? v.n_params + " params · " + kb(v.size_bytes_json) : (v.n_features ? v.n_features + " features" : "")}</td>
         <td>${v.version === reg[kind].current ? "" : `<button data-kind="${kind}" data-v="${v.version}">Promote</button>`}</td></tr>`).join("");
       return `<h3>${kind === "quality" ? "Quality model (deployed to phone)" : "Field model (runs on edge)"}</h3>
@@ -185,7 +185,6 @@
   $("tq").onclick = () => train("quality");
   $("tf").onclick = () => train("fields");
   $("refreshFrames").onclick = frames;
-  $("clearSynth").onclick = async () => { if (confirm("Delete all synthetic demo data?")) { await api("/api/admin/clear_synthetic", { method: "POST", body: {} }); refresh(); frames(); } };
 
   (async () => {
     cfg = await api("/api/config");

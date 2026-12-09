@@ -52,13 +52,10 @@ def _make_mlp():
                          max_iter=3000, random_state=0)
 
 
-def train_quality(include_synthetic=False):
+def train_quality():
     with _train_lock:
         sql = "SELECT label, features FROM frames WHERE label IS NOT NULL AND feature_version=?"
-        params = [QUALITY_FEATURE_VERSION]
-        if not include_synthetic:
-            sql += " AND source != 'synthetic'"
-        rows = db.query(sql, params)
+        rows = db.query(sql, (QUALITY_FEATURE_VERSION,))
         rows = [r for r in rows if len(json.loads(r["features"])) == QUALITY_N_FEATURES]
         if len(rows) < 8:
             raise TrainingError(f"Need at least 8 labeled frames, have {len(rows)}.")
@@ -104,7 +101,6 @@ def train_quality(include_synthetic=False):
         info = {
             "n_examples": len(rows), "n_train": len(ytr), "n_eval": len(yva),
             "class_counts": {str(c): int(n) for c, n in zip(classes, counts)},
-            "include_synthetic": include_synthetic,
             "n_params": n_params, "size_bytes_json": len(payload.encode()),
             "architecture": f"{QUALITY_N_FEATURES} -> 16 (ReLU) -> {len(clf.classes_) if len(clf.classes_) > 2 else 1}",
         }
@@ -141,20 +137,18 @@ def _new_field_parts():
     return vec, StandardScaler(), clf
 
 
-def _labeled_lines(include_synthetic):
+def _labeled_lines():
     sql = """SELECT l.*, r.img_w, r.img_h, r.source,
                     (SELECT COUNT(*) FROM lines l2 WHERE l2.receipt_id = l.receipt_id) AS n_lines
              FROM lines l JOIN receipts r ON r.id = l.receipt_id
              WHERE l.label_field IS NOT NULL"""
-    if not include_synthetic:
-        sql += " AND r.source != 'synthetic'"
     # Skip OCR noise even if it was labeled: it teaches the model nothing useful.
     return [r for r in db.query(sql) if not is_junk(r["text"], r["conf"])]
 
 
-def train_fields(include_synthetic=False):
+def train_fields():
     with _train_lock:
-        rows = _labeled_lines(include_synthetic)
+        rows = _labeled_lines()
         receipts = {r["receipt_id"] for r in rows}
         if len(rows) < 20 or len(receipts) < 2:
             raise TrainingError(f"Need at least 20 labeled lines from 2+ receipts, have {len(rows)} lines from {len(receipts)} receipts.")
@@ -195,7 +189,6 @@ def train_fields(include_synthetic=False):
             "n_examples": len(rows), "n_receipts": len(receipts),
             "n_train": int(len(tr_idx)), "n_eval": int(len(va_idx)),
             "class_counts": {str(c): int(n) for c, n in zip(classes, counts)},
-            "include_synthetic": include_synthetic,
             "n_features": int(len(vec.vocabulary_) + len(NUMERIC_FEATURE_NAMES)),
             "architecture": "char 2-4gram TF-IDF + 22 numeric features -> logistic regression",
         }

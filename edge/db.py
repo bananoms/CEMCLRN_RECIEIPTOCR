@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS frames (
     features TEXT NOT NULL,    -- JSON list of floats computed on the phone
     feature_version TEXT NOT NULL,
     thumb TEXT,                -- file name in data/thumbs
-    source TEXT NOT NULL,      -- 'phone' | 'synthetic'
+    source TEXT NOT NULL,      -- 'phone'
     model_version TEXT
 );
 CREATE TABLE IF NOT EXISTS receipts (
@@ -62,6 +62,10 @@ CREATE TABLE IF NOT EXISTS lines (
 with _lock:
     _conn.executescript(SCHEMA)
     _conn.execute("PRAGMA foreign_keys = ON")
+    # Remove leftover demo rows from older versions that had a synthetic-data generator.
+    _conn.execute("DELETE FROM lines WHERE receipt_id IN (SELECT id FROM receipts WHERE source='synthetic')")
+    _conn.execute("DELETE FROM receipts WHERE source='synthetic'")
+    _conn.execute("DELETE FROM frames WHERE source='synthetic'")
     _conn.commit()
 
 

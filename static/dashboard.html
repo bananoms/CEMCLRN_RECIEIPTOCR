@@ -48,7 +48,6 @@
       <div class="row">
         <button class="primary" id="tq">Train quality model (phone)</button>
         <button class="primary" id="tf">Train field model (edge)</button>
-        <label class="check" style="margin:0 8px"><input type="checkbox" id="synth"> include synthetic demo data</label>
       </div>
       <div id="trainResult"></div>
     </section>
@@ -70,11 +69,6 @@
       <div id="receiptDetail"></div>
     </section>
 
-    <section class="block">
-      <h2>Admin</h2>
-      <div class="row"><button id="clearSynth">Delete synthetic demo data</button></div>
-      <p class="hint small">Use synthetic data only to check the pipeline works. Delete it and train on real phone data before reporting any metrics.</p>
-    </section>
   </main>
   <script src="/static/dashboard.js"></script>
 <div id="viewer" class="viewer" hidden></div>
