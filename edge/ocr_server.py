@@ -6,11 +6,32 @@ PATH or set the environment variable TESSERACT_CMD to tesseract.exe.
 """
 import os
 
+import shutil
+
+# Usual install locations, so Tesseract works without editing PATH.
+_COMMON_PATHS = [
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+    r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+    os.path.expandvars(r"%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe"),
+    "/opt/homebrew/bin/tesseract",  # macOS, Apple silicon
+    "/usr/local/bin/tesseract",     # macOS, Intel
+]
+
+
+def _find_tesseract():
+    if os.environ.get("TESSERACT_CMD"):
+        return os.environ["TESSERACT_CMD"]
+    if shutil.which("tesseract"):
+        return shutil.which("tesseract")
+    return next((p for p in _COMMON_PATHS if os.path.isfile(p)), None)
+
+
 try:
     import pytesseract
     from pytesseract import Output
-    if os.environ.get("TESSERACT_CMD"):
-        pytesseract.pytesseract.tesseract_cmd = os.environ["TESSERACT_CMD"]
+    _cmd = _find_tesseract()
+    if _cmd:
+        pytesseract.pytesseract.tesseract_cmd = _cmd
 except ImportError:  # optional dependency
     pytesseract = None
 
